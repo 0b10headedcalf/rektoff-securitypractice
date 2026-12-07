@@ -1,0 +1,8 @@
+{
+  "estimated_minutes": 5,
+  "hints": [
+    "The vault already checks that the `owner` account matches the key it stored. Ask yourself what else proving ownership needs.",
+    "Public keys are public. Anyone can put the real owner's key in the `owner` slot of a transaction.",
+    "Look at the type of `owner` in `Withdraw`. Anchor has an account type that only accepts an account that signed."
+  ]
+}

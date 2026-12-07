@@ -1,0 +1,8 @@
+{
+  "estimated_minutes": 15,
+  "hints": [
+    "The access checks are fine. Follow the numbers instead: what is the fee on a withdrawal of 99 lamports?",
+    "Integer division in Rust rounds toward zero. `99 * 100 / 10_000` is 0.",
+    "Splitting one big withdrawal into many small ones means none of them pays a fee. Which way should the fee round so the protocol never loses?"
+  ]
+}

@@ -21,14 +21,18 @@
     <main>
       <section class="side">
         <div id="description" class="description"></div>
+        <ol id="hint-list" class="hint-list"></ol>
         <div class="actions">
           <button id="submit" disabled>Submit fix</button>
           <button id="reset" class="secondary" disabled>Reset code</button>
+          <button id="hint" class="secondary" disabled>Show hint</button>
         </div>
+        <div id="hint-note" class="hint-note"></div>
         <div id="status" class="status" aria-live="polite"></div>
         <ul id="checks" class="checks"></ul>
         <pre id="compile-error" class="compile-error" hidden></pre>
         <div id="timings" class="timings"></div>
+        <section id="explanation" class="explanation" hidden></section>
       </section>
       <section id="editor" class="editor"></section>
     </main>

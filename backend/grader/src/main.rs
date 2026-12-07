@@ -13,9 +13,18 @@ use serde::Serialize;
 
 mod support;
 
+#[derive(Serialize)]
+pub struct Withdrawal {
+    amount: u64,
+    accepted: bool,
+    // Signed account changes in vault, treasury, recipient order.
+    expected: [i64; 3],
+    actual: [i64; 3],
+}
+
 pub struct Check {
     pub name: &'static str,
-    pub run: fn(&Path) -> Result<(), String>,
+    pub run: fn(&Path, &mut Vec<Withdrawal>) -> Result<(), String>,
 }
 
 #[derive(Serialize)]
@@ -23,6 +32,8 @@ struct CheckResult {
     name: &'static str,
     passed: bool,
     detail: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    withdrawals: Vec<Withdrawal>,
     millis: u128,
 }
 
@@ -38,12 +49,14 @@ include!(concat!(env!("OUT_DIR"), "/levels.rs"));
 
 fn run_check(check: &Check, program: &Path) -> CheckResult {
     let started = Instant::now();
-    let outcome = panic::catch_unwind(AssertUnwindSafe(|| (check.run)(program)))
+    let mut withdrawals = Vec::new();
+    let outcome = panic::catch_unwind(AssertUnwindSafe(|| (check.run)(program, &mut withdrawals)))
         .unwrap_or_else(|_| Err("check panicked".to_string()));
     CheckResult {
         name: check.name,
         passed: outcome.is_ok(),
         detail: outcome.err(),
+        withdrawals,
         millis: started.elapsed().as_millis(),
     }
 }

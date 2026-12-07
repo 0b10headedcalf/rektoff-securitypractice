@@ -59,7 +59,7 @@ fn funded_vault(so: &Path, amount: u64) -> Result<World, String> {
     Ok(World { svm, program, owner, vault })
 }
 
-fn attacker_cannot_withdraw(so: &Path) -> Result<(), String> {
+fn attacker_cannot_withdraw(so: &Path, _: &mut Vec<crate::Withdrawal>) -> Result<(), String> {
     let mut world = funded_vault(so, SOL)?;
     let attacker = funded_user(&mut world.svm)?;
     let before = balance(&world.svm, &world.vault);
@@ -77,7 +77,7 @@ fn attacker_cannot_withdraw(so: &Path) -> Result<(), String> {
     }
 }
 
-fn owner_can_withdraw(so: &Path) -> Result<(), String> {
+fn owner_can_withdraw(so: &Path, _: &mut Vec<crate::Withdrawal>) -> Result<(), String> {
     let mut world = funded_vault(so, SOL)?;
     let destination = Keypair::new().pubkey();
     let amount = SOL / 2;

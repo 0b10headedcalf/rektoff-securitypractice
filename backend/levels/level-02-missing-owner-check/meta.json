@@ -1,0 +1,8 @@
+{
+  "estimated_minutes": 10,
+  "hints": [
+    "Every withdrawal is signed. So who is signing?",
+    "The program checks that `owner` signed, but never compares `owner` with anything the vault stores.",
+    "Level 1's vault had a constraint on the `vault` account that this one is missing."
+  ]
+}

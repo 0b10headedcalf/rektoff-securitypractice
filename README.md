@@ -18,7 +18,13 @@ backend/levels/level-04-some-bug/
   program/             the buggy Anchor crate; players edit src/lib.rs
   solution/lib.rs      the reference fix
   tests/checks.rs      the attack, plus checks that normal use still works
+  meta.json            {"estimated_minutes": 10, "hints": ["...", "..."]}
+  explanation.md       why the exploit worked and the fix; shown only after a pass
 ```
+
+Hints are sent with the level and revealed one at a time in the page. The
+explanation gives the answer away, so the API only includes it in a passing
+job result.
 
 Copy an existing level to start. Give the program a new id in `declare_id!` and
 use the same id in `checks.rs`. The folder name is the level id, and levels

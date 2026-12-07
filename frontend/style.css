@@ -133,8 +133,96 @@ main {
   font-weight: 500;
 }
 
+.estimate {
+  display: inline-block;
+  margin: -6px 0 14px;
+  padding: 1px 8px;
+  border: var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font: 12px var(--font-mono);
+}
+
+.description code,
+.hint-list code,
+.explanation code {
+  padding: 0 3px;
+  background: var(--raised);
+  border-radius: 2px;
+  color: var(--text);
+  font: 0.9em var(--font-mono);
+}
+
+.hint-list {
+  margin: 16px 0 0;
+  padding: 0 0 0 1.4em;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hint-list:empty {
+  display: none;
+}
+
+.hint-list li {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+.hint-list li::marker {
+  color: var(--accent-soft);
+  font: 12px var(--font-mono);
+}
+
+.hint-note {
+  margin: -8px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hint-note:empty {
+  display: none;
+}
+
+.explanation {
+  margin-top: 20px;
+  padding: 4px 16px 8px;
+  background: var(--accent-wash);
+  border: var(--border);
+  border-left: 2px solid var(--accent-fill);
+  border-radius: 3px;
+}
+
+.explanation h2 {
+  margin: 14px 0 6px;
+  font: 500 15px var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.explanation p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.explanation strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.explanation pre {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: var(--bg);
+  border: var(--border);
+  border-radius: 3px;
+  font: 12px/1.5 var(--font-mono);
+}
+
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 24px 0 16px;
   padding-top: 20px;
@@ -263,3 +351,12 @@ button:disabled {
     border-bottom: var(--border);
   }
 }
+
+.balance-table {
+  margin: 0.6em 0 1em;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.balance-table caption { text-align: left; font-weight: 600; }
+.balance-table th, .balance-table td { padding: .2em .6em; text-align: right; }
+.balance-table th:first-child { text-align: left; }

@@ -36,6 +36,19 @@ const JOB_RETENTION: Duration = Duration::from_secs(600);
 struct Level {
     description: String,
     source: String,
+    meta: LevelMeta,
+    /// How the exploit and the fix work. It gives the answer away, so it is
+    /// only ever sent inside a passing job result, never with the level.
+    explanation: String,
+}
+
+/// Optional `meta.json` in a level folder.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LevelMeta {
+    estimated_minutes: Option<u32>,
+    #[serde(default)]
+    hints: Vec<String>,
 }
 
 struct Job {
@@ -56,10 +69,20 @@ enum Stage {
     Done,
 }
 
-#[derive(Clone, Default, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
+struct Withdrawal {
+    amount: u64,
+    accepted: bool,
+    expected: [i64; 3],
+    actual: [i64; 3],
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
 struct CheckOutcome {
     name: String,
     passed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    withdrawals: Vec<Withdrawal>,
     /// Why the check failed, in the test's own words.
     detail: Option<String>,
 }
@@ -75,6 +98,8 @@ struct JobState {
     queue_ms: Option<u64>,
     build_ms: Option<u64>,
     test_ms: Option<u64>,
+    /// The level's explanation, present only when every check passed.
+    explanation: Option<String>,
 }
 
 struct App {
@@ -89,6 +114,8 @@ struct LevelResponse<'a> {
     id: &'a str,
     description: &'a str,
     source: &'a str,
+    estimated_minutes: Option<u32>,
+    hints: &'a [String],
 }
 
 #[derive(Deserialize)]
@@ -108,6 +135,7 @@ type ApiError = (StatusCode, &'static str);
 struct LevelSummary<'a> {
     id: &'a str,
     title: &'a str,
+    estimated_minutes: Option<u32>,
 }
 
 /// Every level in play order (ids start with their number), for the level picker.
@@ -123,6 +151,7 @@ async fn list_levels(State(app): State<Arc<App>>) -> Json<serde_json::Value> {
             LevelSummary {
                 id,
                 title: heading.unwrap_or(id),
+                estimated_minutes: level.meta.estimated_minutes,
             }
         })
         .collect();
@@ -142,6 +171,8 @@ async fn get_level(
         id: &id,
         description: &level.description,
         source: &level.source,
+        estimated_minutes: level.meta.estimated_minutes,
+        hints: &level.meta.hints,
     };
     Ok(Json(serde_json::to_value(body).expect("level serializes")))
 }
@@ -259,16 +290,9 @@ async fn build(sandbox: &Sandbox, level: &str, source: &str) -> Result<Vec<u8>, 
 }
 
 #[derive(Deserialize)]
-struct GraderCheck {
-    name: String,
-    passed: bool,
-    detail: Option<String>,
-}
-
-#[derive(Deserialize)]
 struct GraderReport {
     passed: bool,
-    checks: Vec<GraderCheck>,
+    checks: Vec<CheckOutcome>,
 }
 
 async fn grade(sandbox: &Sandbox, level: &str, program: &[u8]) -> Result<GraderReport, String> {
@@ -338,19 +362,13 @@ async fn run_job(app: &App, job: Job) {
                 "job {} level={} queue={queue_ms}ms build={build_ms}ms test={test_ms}ms passed={}",
                 job.id, job.level, report.passed
             );
+            let explanation = explanation_for(app, &job.level, report.passed);
             job.state.send_modify(|s| {
                 s.stage = Stage::Done;
                 s.test_ms = Some(test_ms);
                 s.passed = Some(report.passed);
-                s.checks = report
-                    .checks
-                    .into_iter()
-                    .map(|c| CheckOutcome {
-                        name: c.name,
-                        passed: c.passed,
-                        detail: c.detail,
-                    })
-                    .collect();
+                s.explanation = explanation;
+                s.checks = report.checks;
             });
         }
         Err(message) => {
@@ -363,6 +381,16 @@ async fn run_job(app: &App, job: Job) {
             });
         }
     }
+}
+
+/// The explanation a finished job may reveal: only on a pass, and only if the
+/// level has one.
+fn explanation_for(app: &App, level: &str, passed: bool) -> Option<String> {
+    if !passed {
+        return None;
+    }
+    let explanation = &app.levels.get(level)?.explanation;
+    (!explanation.trim().is_empty()).then(|| explanation.clone())
 }
 
 /// Source and descriptions are served by the API. All compilation and its
@@ -381,11 +409,23 @@ async fn load_levels(levels_dir: &Path) -> HashMap<String, Level> {
         let description = tokio::fs::read_to_string(entry.path().join("description.md"))
             .await
             .unwrap_or_default();
+        let explanation = tokio::fs::read_to_string(entry.path().join("explanation.md"))
+            .await
+            .unwrap_or_default();
+        // A missing meta.json is fine; a malformed one is an authoring bug,
+        // so fail at startup rather than silently drop the hints.
+        let meta = match tokio::fs::read_to_string(entry.path().join("meta.json")).await {
+            Ok(text) => serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("{id}/meta.json is invalid: {e}")),
+            Err(_) => LevelMeta::default(),
+        };
         levels.insert(
             id,
             Level {
                 description,
                 source,
+                meta,
+                explanation,
             },
         );
     }
@@ -459,6 +499,8 @@ mod tests {
             Level {
                 description: String::new(),
                 source: String::new(),
+                meta: LevelMeta::default(),
+                explanation: "the answer".into(),
             },
         )]);
         (
@@ -509,5 +551,34 @@ mod tests {
         assert_eq!(job.id, result.0.id);
         assert_eq!(job.source, "// trusted demo source");
         assert!(app.jobs.lock().unwrap().contains_key(&job.id));
+    }
+
+    #[test]
+    fn explanation_is_only_revealed_on_a_pass() {
+        let (app, _queue) = app(true);
+        assert_eq!(explanation_for(&app, "test-level", false), None);
+        assert_eq!(
+            explanation_for(&app, "test-level", true).as_deref(),
+            Some("the answer")
+        );
+        assert_eq!(explanation_for(&app, "no-such-level", true), None);
+    }
+
+    #[tokio::test]
+    async fn shipped_levels_have_valid_metadata() {
+        let levels =
+            load_levels(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../levels"))).await;
+        assert!(!levels.is_empty());
+        for (id, level) in &levels {
+            assert!(
+                level.meta.estimated_minutes.is_some(),
+                "{id} has no estimate"
+            );
+            assert!(!level.meta.hints.is_empty(), "{id} has no hints");
+            assert!(
+                !level.explanation.trim().is_empty(),
+                "{id} has no explanation"
+            );
+        }
     }
 }
