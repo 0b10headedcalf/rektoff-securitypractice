@@ -57,23 +57,31 @@ Runtime settings must pass the same startup probe. Image pulls never happen on
 submission. Rebuild both images and restart the API after changing levels,
 dependencies, toolchains, or checks.
 
-## Run the controller in Docker
+## Run the split deployment
 
-After building both images above, a controller using the default local Docker
-socket can be started with:
+Build the controller and worker using the two Docker build commands above. Then
+start the public web service and private controller together:
 
 ```sh
-docker run --rm -p 3000:3000 --memory 1g --cpus 1 --pids-limit 256 \
-  --group-add "$(stat -c '%g' /var/run/docker.sock)" \
-  --mount type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock \
-  rektoff-practice
+export DOCKER_SOCKET_GID="$(stat -c '%g' /var/run/docker.sock)"
+docker compose up --build -d
 ```
 
-Only the trusted controller gets the Docker socket. Worker containers never get
-that socket, host directories, API state, or runtime credentials. For rootless
-Docker, substitute its socket path as the mount source and use that socket's
-group ID. Worker limits are separate from the controller's limits, so budget
-host capacity for the controller plus one 4 GiB worker.
+Open http://localhost:3000. Compose publishes only the web port, bound to
+loopback by default. Set `WEB_BIND` and `WEB_PORT` for your ingress. The Bun
+container runs as the bun user without a daemon mount. Only the controller
+mounts the Docker socket. For rootless Docker set `DOCKER_SOCKET_PATH` and
+use its group ID. Budget for the controller plus one 4 GiB worker. After
+rebuilding a worker under the same tag, recreate the controller to load it.
+
+The web listener caps request bodies at 385 KiB to accommodate JSON escaping
+of the API's 64 KiB source allowance. Anonymous API traffic gets 120 requests
+per minute per socket-peer IP and one submission attempt every 15 seconds.
+Concurrent submissions share that cooldown. HTTP 429 includes Retry-After.
+Limits are per web process and clients behind one NAT share a quota. A reverse
+proxy also shares a quota unless it preserves the source IP at the transport
+layer. For multiple replicas or proxy-terminated traffic, enforce per-client
+limits at the trusted ingress too. Client-supplied forwarding headers are ignored.
 
 ## Submission isolation
 

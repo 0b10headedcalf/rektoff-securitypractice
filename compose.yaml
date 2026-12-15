@@ -1,0 +1,24 @@
+services:
+  controller:
+    image: ${CONTROLLER_IMAGE:-rektoff-practice:latest}
+    group_add:
+      - "${DOCKER_SOCKET_GID:?Set DOCKER_SOCKET_GID to the Docker socket group ID}"
+    volumes:
+      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+    environment:
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-rektoff-sandbox:local}
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+  web:
+    build: frontend
+    mem_limit: 256m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      - controller
+    environment:
+      BACKEND_URL: http://controller:8787
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"

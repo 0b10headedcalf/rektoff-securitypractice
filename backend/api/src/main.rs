@@ -475,12 +475,18 @@ async fn main() {
     let router = Router::new()
         .route("/api/levels", get(list_levels))
         .route("/api/levels/{id}", get(get_level))
-        .route("/api/submit", post(submit))
+        .route(
+            "/api/submit",
+            post(submit).layer(axum::extract::DefaultBodyLimit::max(
+                6 * MAX_SOURCE_BYTES + 1024,
+            )),
+        )
         .route("/api/submit/{id}", get(get_job))
         .route("/api/submit/{id}/events", get(job_events))
         .with_state(app);
 
-    let address = format!("0.0.0.0:{port}");
+    let bind = env::var("API_BIND").unwrap_or_else(|_| "127.0.0.1".into());
+    let address = format!("{bind}:{port}");
     let listener = tokio::net::TcpListener::bind(&address)
         .await
         .expect("bind port");

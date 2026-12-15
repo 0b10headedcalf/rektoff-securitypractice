@@ -2,7 +2,7 @@
 # Starts the backend API and the frontend together. Ctrl-C stops both.
 #
 #   ./start.sh          development (frontend hot reload)
-#   ./start.sh --prod   production mode, no rebuild (used by the Docker image)
+#   ./start.sh --prod   production mode, no rebuild
 set -euo pipefail
 cd "$(dirname "$0")"
 
